@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Friday</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Friday">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--bg:#0b0d12;--fg:#e8ecf3;--mut:#8a93a6;--card:#151922;--c:#f5c518;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="light"]){--bg:#0b0d12;--fg:#e8ecf3;--mut:#8a93a6;--card:#151922}}
+:root[data-theme="dark"]{--bg:#0b0d12;--fg:#e8ecf3;--mut:#8a93a6;--card:#151922}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,sans-serif}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px;max-width:520px;margin:0 auto}
+.row{display:flex;gap:8px;width:100%}
+.p{flex:1;padding:12px 0;border-radius:12px;border:2px solid var(--card);background:var(--card);color:var(--fg);font-size:15px;font-weight:600}
+.p.on{border-color:var(--c);color:var(--c)}
+.orb{width:150px;height:150px;border-radius:50%;margin:8px 0;background:radial-gradient(circle at 35% 30%,#fff8,var(--c) 45%,#0000 72%);box-shadow:0 0 50px var(--c);transition:.3s}
+.orb.act{animation:pl 1s infinite alternate}
+@keyframes pl{to{transform:scale(1.12);box-shadow:0 0 90px var(--c)}}
+#ans{width:100%;box-sizing:border-box;min-height:90px;max-height:32vh;overflow-y:auto;background:var(--card);border-radius:14px;padding:14px;line-height:1.45;font-size:16px}
+#ans small{display:block;color:var(--mut);margin-bottom:6px}
+#ans a{color:var(--c);font-weight:600}
+#mic{width:84px;height:84px;border-radius:50%;border:0;background:var(--c);color:#111;font-size:34px}
+#mic.act{outline:4px solid var(--fg)}
+input{flex:1;min-width:0;padding:12px;border-radius:12px;border:2px solid var(--card);background:var(--card);color:var(--fg);font-size:16px}
+#go{padding:0 16px;border-radius:12px;border:0;background:var(--c);color:#111;font-weight:700}
+#hint{color:var(--mut);font-size:13px;text-align:center}
+</style></head><body>
+<div class="row" id="ps"></div>
+<div class="orb" id="orb"></div>
+<div id="ans"><small id="who"></small><span id="txt">Mikrofona dokun ve konuş. “Ultron, saat kaç?” dersen o cevap verir.</span></div>
+<button id="mic" aria-label="Konuş">🎤</button>
+<div class="row"><input id="in" placeholder="Ya da yaz…" enterkeyhint="send"><button id="go">Gönder</button></div>
+<div id="hint"><a href="#" id="rk" style="color:var(--mut)">🔑 API anahtarını değiştir</a></div>
+<script>
+const P={
+friday:{n:"Friday",c:"#f5c518",pitch:1.15,rate:1,sys:"Sen Friday’sin: sıcak, kısa ve pratik bir Türkçe sesli asistan."},
+jarvis:{n:"Jarvis",c:"#3fa7ff",pitch:.85,rate:1,sys:"Sen Jarvis’sin: kibar, zarif, hafif İngiliz uşak üslubunda Türkçe konuşan bir asistan; ‘efendim’ diyebilirsin."},
+ultron:{n:"Ultron",c:"#ff3b30",pitch:.5,rate:.9,sys:"Sen Ultron’sun: soğuk, kendinden emin, hafif alaycı ama yardımsever Türkçe konuşan bir asistan."}};
+const hist={friday:[],jarvis:[],ultron:[]};
+let cur="friday",busy=false;
+const $=i=>document.getElementById(i);
+function setP(k){cur=k;document.documentElement.style.setProperty("--c",P[k].c);
+ document.querySelectorAll(".p").forEach(b=>b.classList.toggle("on",b.dataset.k===k));$("who").textContent=P[k].n}
+for(const k in P){const b=document.createElement("button");b.className="p";b.dataset.k=k;b.textContent=P[k].n;b.onclick=()=>setP(k);$("ps").appendChild(b)}
+setP("friday");
+function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);
+ u.lang="tr-TR";const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith("tr"));if(v)u.voice=v;
+ u.pitch=P[cur].pitch;u.rate=P[cur].rate;u.onstart=()=>$("orb").classList.add("act");u.onend=()=>$("orb").classList.remove("act");speechSynthesis.speak(u)}catch(e){}}
+function unlock(){try{const u=new SpeechSynthesisUtterance("");speechSynthesis.speak(u)}catch(e){}}
+async function ask(raw){
+ if(busy||!raw.trim())return;
+ let text=raw.trim();
+ for(const k in P){const r=new RegExp("\\b"+P[k].n+"\\b[,\\s]*","i");if(r.test(text)){setP(k);text=text.replace(r,"").trim()}}
+ if(!text)text="Merhaba";
+ busy=true;$("orb").classList.add("act");$("txt").textContent="Düşünüyor…";
+ try{
+  let key=localStorage.getItem("fk");
+  if(!key){key=(prompt("Anthropic API anahtarını yapıştır (sk-ant-...). Sadece bu telefonda saklanır.")||"").trim();if(!key){$("txt").textContent="API anahtarı gerekli.";return}localStorage.setItem("fk",key)}
+  const msgs=hist[cur].map(m=>({role:m.r==="u"?"user":"assistant",content:m.t}));msgs.push({role:"user",content:text});
+  const resp=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+   body:JSON.stringify({model:"claude-haiku-5-5",max_tokens:300,system:P[cur].sys+" Cevabın sesli okunacak: en fazla 2-3 kısa cümle, markdown ve emoji kullanma. Saat, alarm veya telefon işlemi yapamazsın, bunu dürüstçe söyle.",messages:msgs})});
+  const d=await resp.json();
+  if(!resp.ok){if(resp.status===401)localStorage.removeItem("fk");throw new Error((d.error&&d.error.message)||resp.status)}
+  const a=d.content.map(c=>c.text||"").join("").trim();$("txt").textContent=a;
+  hist[cur].push({r:"u",t:text},{r:"a",t:a});hist[cur]=hist[cur].slice(-8);
+  const m=text.match(/(.+?)['’]?\s*(?:e|a|ye|ya)?\s+yol tarifi/i);
+  if(m){const l=document.createElement("a");l.href="https://maps.apple.com/?dirflg=d&daddr="+encodeURIComponent(m[1].trim());l.target="_blank";l.rel="noopener";l.textContent="📍 Haritalar’da aç: "+m[1].trim();
+   $("ans").appendChild(document.createElement("br"));$("ans").appendChild(l)}
+  say(a);
+ }catch(e){$("txt").textContent="Hata: "+(e&&e.message?e.message:"bağlantı kurulamadı")}
+ finally{busy=false;if(!speechSynthesis.speaking)$("orb").classList.remove("act")}
+}
+$("rk").onclick=e=>{e.preventDefault();localStorage.removeItem("fk");$("txt").textContent="Anahtar silindi. Bir sonraki mesajda yenisini isteyeceğim."};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec;
+$("mic").onclick=()=>{unlock();
+ if(!SR){$("hint").textContent="Bu tarayıcıda ses tanıma yok; yazarak kullan.";return}
+ if(rec){rec.stop();return}
+ rec=new SR();rec.lang="tr-TR";rec.interimResults=false;
+ rec.onstart=()=>{$("mic").classList.add("act");$("orb").classList.add("act")};
+ rec.onresult=e=>{ask(e.results[0][0].transcript)};
+ rec.onerror=e=>{$("hint").textContent="Mikrofon: "+e.error+" (izin ver veya Safari’de aç)"};
+ rec.onend=()=>{rec=null;$("mic").classList.remove("act");if(!busy)$("orb").classList.remove("act")};
+ rec.start()};
+$("go").onclick=()=>{unlock();const v=$("in").value;$("in").value="";ask(v)};
+$("in").onkeydown=e=>{if(e.key==="Enter")$("go").click()};
+</script></body></html>
